@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Customer Intelligence Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body { font-family: system-ui; background:#0f172a; color:white; padding:20px;}
+.container { max-width:1100px; margin:auto; }
+
+.card { background:#1e293b; padding:15px; border-radius:10px; text-align:center;}
+.upload { border:2px dashed #3b82f6; padding:25px; text-align:center; cursor:pointer; border-radius:10px;}
+.summary { display:flex; gap:10px; margin-top:10px;}
+.grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:20px;}
+.segment { padding:15px; border-radius:10px; background:#1e293b;}
+.metric-box { margin-top:20px; background:#020617; padding:15px; border-radius:10px;}
+
+button { width:100%; padding:10px; margin-top:10px; background:#3b82f6; color:white; border:none; border-radius:8px; cursor:pointer;}
+canvas { margin-top:20px;}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h2>📊 Customer Intelligence Dashboard</h2>
+
+<div class="upload" onclick="fileInput.click()">
+Click or Drop CSV
+<input type="file" id="fileInput" hidden>
+</div>
+
+<p id="status">Waiting for data...</p>
+
+<div class="summary">
+<div class="card"><h3 id="cust">0</h3><p>Customers</p></div>
+<div class="card"><h3 id="orders">0</h3><p>Orders</p></div>
+<div class="card"><h3>3</h3><p>Segments</p></div>
+</div>
+
+<button id="runBtn" disabled>Run Analysis</button>
+
+<canvas id="barChart"></canvas>
+<canvas id="scatterChart"></canvas>
+
+<div id="segments" class="grid"></div>
+
+<div id="metrics" class="metric-box"></div>
+
+</div>
+
+<script>
+let latestData = null;
+let barChartObj, scatterChartObj;
+
+/* -------- UPLOAD -------- */
+fileInput.onchange = async e=>{
+  const fd = new FormData();
+  fd.append("file", e.target.files[0]);
+
+  const res = await fetch("/upload",{method:"POST",body:fd});
+  const data = await res.json();
+
+  cust.innerText = data.n_customers;
+  orders.innerText = data.n_transactions;
+  status.innerText = "Upload successful ✅";
+
+  runBtn.disabled=false;
+};
+
+/* -------- RUN -------- */
+runBtn.onclick = async ()=>{
+  const res = await fetch("/run_experiment");
+  const data = await res.json();
+
+  latestData = data;
+
+  renderBar(data);
+  renderScatter(data);
+  renderSegments(data);
+  renderMetrics(data);
+
+  status.innerText = "Analysis complete 🚀";
+};
+
+/* -------- BAR CHART -------- */
+function renderBar(data){
+  if(barChartObj) barChartObj.destroy();
+
+  barChartObj = new Chart(barChart,{
+    type:"bar",
+    data:{
+      labels:["High Value","Regular","At Risk"],
+      datasets:[{
+        label:"Customers",
+        data:[
+          data.segments["High Value"]||0,
+          data.segments["Regular"]||0,
+          data.segments["At Risk"]||0
+        ]
+      }]
+    }
+  });
+}
+
+/* -------- SCATTER (OUTLIERS) -------- */
+function renderScatter(data){
+  if(scatterChartObj) scatterChartObj.destroy();
+
+  const normal = [];
+  const outliers = [];
+
+  data.scatter.forEach(p=>{
+    if(p.is_outlier){
+      outliers.push({x:p.Frequency, y:p.Monetary});
+    } else {
+      normal.push({x:p.Frequency, y:p.Monetary});
+    }
+  });
+
+  scatterChartObj = new Chart(scatterChart,{
+    type:"scatter",
+    data:{
+      datasets:[
+        {
+          label:"Normal Customers",
+          data: normal,
+          backgroundColor:"blue"
+        },
+        {
+          label:"Unusual Buyers (Outliers)",
+          data: outliers,
+          backgroundColor:"red"
+        }
+      ]
+    },
+    options:{
+      scales:{
+        x:{ title:{display:true,text:"Purchase Frequency"} },
+        y:{ title:{display:true,text:"Spending (Monetary)"} }
+      }
+    }
+  });
+}
+
+/* -------- SEGMENTS -------- */
+function renderSegments(data){
+  const rev = data.revenue;
+  const total = Object.values(rev).reduce((a,b)=>a+b,0);
+  const pct = v => ((v/total)*100).toFixed(1);
+
+  segments.innerHTML = `
+  <div class="segment">
+  💎 <b>High Value</b><br>
+  ${data.segments["High Value"]} customers<br>
+  ₹${rev["High Value"].toFixed(0)} (${pct(rev["High Value"])}%)<br>
+  👉 Your top customers bringing most revenue
+  </div>
+
+  <div class="segment">
+  📦 <b>Regular</b><br>
+  ${data.segments["Regular"]} customers<br>
+  ₹${rev["Regular"].toFixed(0)} (${pct(rev["Regular"])}%)<br>
+  👉 Opportunity to grow revenue
+  </div>
+
+  <div class="segment">
+  ⚠️ <b>At Risk</b><br>
+  ${data.segments["At Risk"]} customers<br>
+  ₹${rev["At Risk"].toFixed(0)} (${pct(rev["At Risk"])}%)<br>
+  👉 Customers leaving — take action
+  </div>
+  `;
+}
+
+/* -------- METRICS -------- */
+function renderMetrics(data){
+  const m = data.model_c.metrics;
+
+  metrics.innerHTML = `
+  <h3>📊 Model Quality</h3>
+
+  <p><b>Silhouette:</b> ${m.silhouette}</p>
+  <p>Higher means better grouping</p>
+
+  <p><b>Davies-Bouldin:</b> ${m.davies_bouldin}</p>
+  <p>Lower means better separation</p>
+
+  <p><b>Calinski-Harabasz:</b> ${m.calinski_harabasz}</p>
+  <p>Higher means better clustering</p>
+
+  <br>
+
+  <h4>⚠️ Outliers Explained</h4>
+  <p>Red points are unusual buyers.</p>
+  <p>They behave very differently from normal customers.</p>
+  <p>We remove them to improve model accuracy.</p>
+  `;
+}
+</script>
+
+</body>
+</html>

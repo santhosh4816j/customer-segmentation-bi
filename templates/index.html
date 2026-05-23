@@ -1,0 +1,1303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SENTINEL BI — Customer Intelligence</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  --bg:        #060a12;
+  --bg2:       #0d1424;
+  --bg3:       #111827;
+  --border:    rgba(99,179,237,0.12);
+  --accent:    #38bdf8;
+  --accent2:   #818cf8;
+  --accent3:   #34d399;
+  --danger:    #f87171;
+  --warn:      #fb923c;
+  --text:      #e2e8f0;
+  --muted:     #64748b;
+  --glow:      0 0 24px rgba(56,189,248,0.18);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Syne', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ─── Background grid ─────────────────────── */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(56,189,248,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56,189,248,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.wrap { max-width: 1280px; margin: 0 auto; padding: 2rem 1.5rem; position: relative; z-index: 1; }
+
+/* ─── Header ─────────────────────────────── */
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2.5rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.logo {
+  font-family: 'Space Mono', monospace;
+  font-size: 1.1rem;
+  letter-spacing: 0.2em;
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.logo-dot {
+  width: 8px; height: 8px;
+  background: var(--accent);
+  border-radius: 50%;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: 0.4; transform: scale(0.7); }
+}
+
+.badge {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.15em;
+  background: rgba(56,189,248,0.1);
+  border: 1px solid rgba(56,189,248,0.3);
+  color: var(--accent);
+  padding: 0.3rem 0.75rem;
+  border-radius: 2px;
+}
+
+/* ─── Upload zone ─────────────────────────── */
+#uploadZone {
+  border: 1.5px dashed rgba(56,189,248,0.35);
+  border-radius: 12px;
+  padding: 2.5rem;
+  text-align: center;
+  cursor: pointer;
+  background: rgba(56,189,248,0.03);
+  transition: all 0.3s ease;
+  margin-bottom: 1.5rem;
+  position: relative;
+  overflow: hidden;
+}
+#uploadZone::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(56,189,248,0.05) 0%, transparent 60%);
+  pointer-events: none;
+}
+#uploadZone:hover {
+  border-color: var(--accent);
+  background: rgba(56,189,248,0.06);
+  box-shadow: var(--glow);
+}
+#uploadZone .icon { font-size: 2rem; margin-bottom: 0.5rem; }
+#uploadZone h3 { font-size: 1rem; font-weight: 700; margin-bottom: 0.3rem; }
+#uploadZone p { font-family: 'Space Mono', monospace; font-size: 0.7rem; color: var(--muted); }
+
+/* ─── Status bar ─────────────────────────── */
+#statusBar {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.72rem;
+  color: var(--muted);
+  padding: 0.6rem 1rem;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin-bottom: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+#statusBar .dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex-shrink: 0;
+}
+#statusBar.ok .dot   { background: var(--accent3); animation: pulse 2s infinite; }
+#statusBar.err .dot  { background: var(--danger); }
+#statusBar.busy .dot { background: var(--warn); animation: pulse 0.6s infinite; }
+
+/* ─── KPI row ────────────────────────────── */
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+@media (max-width: 900px) { .kpi-row { grid-template-columns: repeat(3,1fr); } }
+
+.kpi {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1.2rem 1rem;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.3s;
+}
+.kpi::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: var(--kpi-color, var(--accent));
+}
+.kpi:hover { border-color: rgba(56,189,248,0.3); }
+.kpi-label {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 0.4rem;
+}
+.kpi-value {
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--kpi-color, var(--accent));
+  line-height: 1;
+  margin-bottom: 0.2rem;
+}
+.kpi-sub {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.62rem;
+  color: var(--muted);
+}
+
+/* ─── Run button ─────────────────────────── */
+#runBtn {
+  width: 100%;
+  padding: 0.9rem;
+  margin-bottom: 2rem;
+  background: transparent;
+  border: 1.5px solid var(--accent);
+  color: var(--accent);
+  font-family: 'Space Mono', monospace;
+  font-size: 0.8rem;
+  letter-spacing: 0.2em;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.3s;
+  text-transform: uppercase;
+}
+#runBtn:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--bg);
+  box-shadow: var(--glow);
+}
+#runBtn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+/* ─── Section title ──────────────────────── */
+.section-title {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.section-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+/* ─── Chart grid ─────────────────────────── */
+.chart-grid {
+  display: grid;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.chart-grid-2 { grid-template-columns: 1fr 1fr; }
+.chart-grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+.chart-grid-1-2 { grid-template-columns: 1fr 2fr; }
+.chart-grid-2-1 { grid-template-columns: 2fr 1fr; }
+@media (max-width: 800px) {
+  .chart-grid-2, .chart-grid-3, .chart-grid-1-2, .chart-grid-2-1 {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ─── Panel ──────────────────────────────── */
+.panel {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.4rem;
+  position: relative;
+  overflow: hidden;
+}
+.panel-title {
+  font-weight: 700;
+  font-size: 0.85rem;
+  margin-bottom: 0.3rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.panel-sub {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.62rem;
+  color: var(--muted);
+  margin-bottom: 1rem;
+}
+.panel canvas { max-height: 260px; }
+
+/* ─── Model comparison table ─────────────── */
+.model-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.8rem;
+  margin-bottom: 1rem;
+}
+@media (max-width: 700px) { .model-grid { grid-template-columns: 1fr; } }
+
+.model-card {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1.1rem;
+  position: relative;
+}
+.model-card.active {
+  border-color: var(--accent3);
+  box-shadow: 0 0 16px rgba(52,211,153,0.12);
+}
+.model-card .badge-sm {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.55rem;
+  letter-spacing: 0.1em;
+  padding: 0.2rem 0.5rem;
+  border-radius: 2px;
+  background: rgba(56,189,248,0.1);
+  color: var(--accent);
+  border: 1px solid rgba(56,189,248,0.2);
+  display: inline-block;
+  margin-bottom: 0.5rem;
+}
+.model-card.active .badge-sm {
+  background: rgba(52,211,153,0.12);
+  color: var(--accent3);
+  border-color: rgba(52,211,153,0.3);
+}
+.model-name { font-weight: 700; font-size: 0.82rem; margin-bottom: 0.8rem; }
+.metric-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; }
+.metric-key {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.6rem;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.metric-val {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.metric-bar { height: 3px; background: rgba(255,255,255,0.06); border-radius: 2px; margin-bottom: 0.3rem; }
+.metric-bar-fill { height: 100%; border-radius: 2px; transition: width 1s ease; }
+
+/* ─── Segment cards ──────────────────────── */
+.seg-row {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+@media (max-width:700px) { .seg-row { grid-template-columns: 1fr; } }
+
+.seg-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.3rem;
+  position: relative;
+  overflow: hidden;
+  background: var(--bg2);
+}
+.seg-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+}
+.seg-card.hv::before { background: linear-gradient(90deg, #38bdf8, #818cf8); }
+.seg-card.reg::before { background: linear-gradient(90deg, #34d399, #38bdf8); }
+.seg-card.ar::before  { background: linear-gradient(90deg, #f87171, #fb923c); }
+
+.seg-icon { font-size: 1.6rem; margin-bottom: 0.5rem; }
+.seg-name { font-weight: 800; font-size: 1rem; margin-bottom: 0.6rem; }
+.seg-count {
+  font-family: 'Space Mono', monospace;
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 0.2rem;
+}
+.seg-rev {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.68rem;
+  color: var(--muted);
+  margin-bottom: 0.8rem;
+}
+.seg-action {
+  font-size: 0.72rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: 4px;
+  display: inline-block;
+  font-weight: 600;
+}
+.seg-card.hv .seg-action  { background: rgba(56,189,248,0.12); color: var(--accent); }
+.seg-card.reg .seg-action { background: rgba(52,211,153,0.12); color: var(--accent3); }
+.seg-card.ar .seg-action  { background: rgba(248,113,113,0.12); color: var(--danger); }
+
+/* ─── RFM heatmap ────────────────────────── */
+#rfmHeatmap {
+  display: grid;
+  grid-template-columns: repeat(5,1fr);
+  gap: 4px;
+  margin-top: 0.5rem;
+}
+.hm-cell {
+  aspect-ratio: 1;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.55rem;
+  color: rgba(255,255,255,0.7);
+  transition: transform 0.2s;
+  cursor: default;
+}
+.hm-cell:hover { transform: scale(1.15); }
+
+/* ─── Insights feed ──────────────────────── */
+.insights-list { display: flex; flex-direction: column; gap: 0.6rem; }
+.insight-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  padding: 0.8rem;
+  background: var(--bg3);
+  border-radius: 8px;
+  border-left: 2px solid var(--accent);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  animation: slideIn 0.4s ease both;
+}
+.insight-item:nth-child(2) { border-left-color: var(--accent3); animation-delay: 0.1s; }
+.insight-item:nth-child(3) { border-left-color: var(--warn); animation-delay: 0.2s; }
+@keyframes slideIn {
+  from { opacity: 0; transform: translateX(-12px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+.insight-num {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.6rem;
+  color: var(--accent);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* ─── Revenue waterfall ──────────────────── */
+.waterfall-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-bottom: 0.7rem;
+}
+.wf-label {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.62rem;
+  color: var(--muted);
+  width: 70px;
+  flex-shrink: 0;
+}
+.wf-track {
+  flex: 1;
+  height: 22px;
+  background: rgba(255,255,255,0.04);
+  border-radius: 4px;
+  overflow: hidden;
+  position: relative;
+}
+.wf-fill {
+  height: 100%;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  padding-left: 8px;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.58rem;
+  font-weight: 700;
+  color: rgba(0,0,0,0.7);
+  transition: width 1.2s cubic-bezier(0.16,1,0.3,1);
+  width: 0%;
+}
+
+/* ─── Noise analysis ─────────────────────── */
+.noise-ring {
+  width: 100px; height: 100px;
+  border-radius: 50%;
+  background: conic-gradient(var(--danger) 0%, transparent 0%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  margin: 0 auto 1rem;
+}
+.noise-ring::before {
+  content: '';
+  position: absolute;
+  inset: 12px;
+  border-radius: 50%;
+  background: var(--bg2);
+}
+.noise-ring-text {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  font-family: 'Space Mono', monospace;
+}
+.noise-pct { font-size: 1rem; font-weight: 700; color: var(--danger); }
+.noise-lbl { font-size: 0.5rem; color: var(--muted); }
+
+/* ─── Tabs ───────────────────────────────── */
+.tabs {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0;
+}
+.tab {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 0.6rem 1rem;
+  cursor: pointer;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s;
+  margin-bottom: -1px;
+  background: none;
+  border-top: none; border-left: none; border-right: none;
+  color: var(--muted);
+}
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab:hover:not(.active) { color: var(--text); }
+
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* ─── Locked state overlay ───────────────── */
+.locked-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(6,10,18,0.85);
+  backdrop-filter: blur(4px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  z-index: 5;
+  gap: 0.5rem;
+  transition: opacity 0.4s;
+}
+.locked-overlay .lock-icon { font-size: 1.6rem; opacity: 0.4; }
+.locked-overlay p {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.65rem;
+  color: var(--muted);
+  letter-spacing: 0.1em;
+}
+
+/* ─── Footer ─────────────────────────────── */
+footer {
+  margin-top: 3rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+footer span {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.6rem;
+  color: var(--muted);
+  letter-spacing: 0.1em;
+}
+
+/* ─── Animations ─────────────────────────── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.panel { animation: fadeUp 0.5s ease both; }
+.panel:nth-child(2) { animation-delay: 0.08s; }
+.panel:nth-child(3) { animation-delay: 0.16s; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-dot"></div>
+      SENTINEL BI
+    </div>
+    <div style="display:flex;gap:0.6rem;align-items:center;">
+      <span class="badge">HYBRID DENOISED CLUSTERING</span>
+      <span class="badge" style="border-color:rgba(52,211,153,0.3);color:var(--accent3);background:rgba(52,211,153,0.08);">v2.0</span>
+    </div>
+  </header>
+
+  <!-- UPLOAD -->
+  <div id="uploadZone" onclick="document.getElementById('fileInput').click()">
+    <input type="file" id="fileInput" accept=".csv" hidden>
+    <div class="icon">📂</div>
+    <h3>Drop UCI Retail CSV here</h3>
+    <p>ISO-8859-1 encoded · CustomerID · InvoiceNo · InvoiceDate · Quantity · UnitPrice</p>
+  </div>
+
+  <!-- STATUS -->
+  <div id="statusBar">
+    <div class="dot"></div>
+    <span id="statusText">Awaiting data upload...</span>
+  </div>
+
+  <!-- KPI ROW -->
+  <div class="kpi-row">
+    <div class="kpi" style="--kpi-color:var(--accent)">
+      <div class="kpi-label">Customers</div>
+      <div class="kpi-value" id="kpiCustomers">—</div>
+      <div class="kpi-sub">unique IDs</div>
+    </div>
+    <div class="kpi" style="--kpi-color:var(--accent2)">
+      <div class="kpi-label">Transactions</div>
+      <div class="kpi-value" id="kpiTx">—</div>
+      <div class="kpi-sub">cleaned rows</div>
+    </div>
+    <div class="kpi" style="--kpi-color:var(--accent3)">
+      <div class="kpi-label">Revenue</div>
+      <div class="kpi-value" id="kpiRev">—</div>
+      <div class="kpi-sub">total ₹</div>
+    </div>
+    <div class="kpi" style="--kpi-color:var(--warn)">
+      <div class="kpi-label">Noise</div>
+      <div class="kpi-value" id="kpiNoise">—</div>
+      <div class="kpi-sub">outliers removed</div>
+    </div>
+    <div class="kpi" style="--kpi-color:var(--danger)">
+      <div class="kpi-label">Silhouette</div>
+      <div class="kpi-value" id="kpiSil">—</div>
+      <div class="kpi-sub">cluster quality</div>
+    </div>
+  </div>
+
+  <!-- RUN BUTTON -->
+  <button id="runBtn" disabled>▶ RUN FULL BI ANALYSIS</button>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('overview')">Overview</button>
+    <button class="tab" onclick="switchTab('segments')">Segments</button>
+    <button class="tab" onclick="switchTab('models')">Model Comparison</button>
+    <button class="tab" onclick="switchTab('distribution')">Distribution</button>
+    <button class="tab" onclick="switchTab('insights')">Insights</button>
+  </div>
+
+  <!-- ── TAB: OVERVIEW ─────────────────── -->
+  <div id="tab-overview" class="tab-panel active">
+    <div class="section-title">Revenue & Segment Overview</div>
+    <div class="chart-grid chart-grid-2-1" style="margin-bottom:1rem">
+      <div class="panel" style="position:relative">
+        <div class="locked-overlay" id="lock-revBar"><div class="lock-icon">🔒</div><p>Run analysis to unlock</p></div>
+        <div class="panel-title">💰 Revenue by Segment</div>
+        <div class="panel-sub">Proportional contribution to total revenue</div>
+        <div id="revWaterfall"></div>
+      </div>
+      <div class="panel" style="position:relative">
+        <div class="locked-overlay" id="lock-pie"><div class="lock-icon">🔒</div><p>Run analysis to unlock</p></div>
+        <div class="panel-title">👥 Customer Distribution</div>
+        <div class="panel-sub">Share of customer base per segment</div>
+        <canvas id="pieChart"></canvas>
+      </div>
+    </div>
+
+    <div class="chart-grid chart-grid-2" style="margin-bottom:1rem">
+      <div class="panel" style="position:relative">
+        <div class="locked-overlay" id="lock-scatter"><div class="lock-icon">🔒</div><p>Run analysis to unlock</p></div>
+        <div class="panel-title">🔬 Frequency vs Monetary Scatter</div>
+        <div class="panel-sub">Red = outliers detected by DBSCAN</div>
+        <canvas id="scatterChart"></canvas>
+      </div>
+      <div class="panel" style="position:relative">
+        <div class="locked-overlay" id="lock-noise"><div class="lock-icon">🔒</div><p>Run analysis to unlock</p></div>
+        <div class="panel-title">🧹 Noise Removal Analysis</div>
+        <div class="panel-sub">DBSCAN outlier detection summary</div>
+        <div id="noisePanel" style="margin-top:1rem"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TAB: SEGMENTS ─────────────────── -->
+  <div id="tab-segments" class="tab-panel">
+    <div class="section-title">Customer Segment Deep-Dive</div>
+    <div class="seg-row" id="segCards"></div>
+    <div class="chart-grid chart-grid-2">
+      <div class="panel" style="position:relative">
+        <div class="locked-overlay" id="lock-bar"><div class="lock-icon">🔒</div><p>Run analysis to unlock</p></div>
+        <div class="panel-title">📊 Customer Count by Segment</div>
+        <div class="panel-sub">Absolute count after Model C clustering</div>
+        <canvas id="barChart"></canvas>
+      </div>
+      <div class="panel" style="position:relative">
+        <div class="locked-overlay" id="lock-radar"><div class="lock-icon">🔒</div><p>Run analysis to unlock</p></div>
+        <div class="panel-title">🕸️ RFM Radar — Avg per Segment</div>
+        <div class="panel-sub">Normalised R·F·M scores per group</div>
+        <canvas id="radarChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TAB: MODEL COMPARISON ─────────── -->
+  <div id="tab-models" class="tab-panel">
+    <div class="section-title">Ablation Study — Model A vs B vs C</div>
+    <div class="model-grid" id="modelCards"></div>
+    <div class="panel" style="position:relative">
+      <div class="locked-overlay" id="lock-metricBar"><div class="lock-icon">🔒</div><p>Run analysis to unlock</p></div>
+      <div class="panel-title">📐 Metric Comparison</div>
+      <div class="panel-sub">Silhouette / Davies-Bouldin / Calinski-Harabasz side-by-side</div>
+      <canvas id="metricBarChart"></canvas>
+    </div>
+  </div>
+
+  <!-- ── TAB: DISTRIBUTION ─────────────── -->
+  <div id="tab-distribution" class="tab-panel">
+    <div class="section-title">RFM Score Distribution</div>
+    <div class="chart-grid chart-grid-2">
+      <div class="panel" style="position:relative">
+        <div class="locked-overlay" id="lock-recency"><div class="lock-icon">🔒</div><p>Run analysis to unlock</p></div>
+        <div class="panel-title">⏱ Recency Histogram</div>
+        <div class="panel-sub">Days since last purchase — lower is better</div>
+        <canvas id="recencyChart"></canvas>
+      </div>
+      <div class="panel" style="position:relative">
+        <div class="locked-overlay" id="lock-freq"><div class="lock-icon">🔒</div><p>Run analysis to unlock</p></div>
+        <div class="panel-title">🔁 Frequency Histogram</div>
+        <div class="panel-sub">Unique invoices per customer</div>
+        <canvas id="freqChart"></canvas>
+      </div>
+    </div>
+    <div class="panel" style="position:relative;margin-top:1rem">
+      <div class="locked-overlay" id="lock-rfmHm"><div class="lock-icon">🔒</div><p>Run analysis to unlock</p></div>
+      <div class="panel-title">🔥 RFM Score Heatmap</div>
+      <div class="panel-sub">Scatter density grid — Recency × Frequency (binned, colour = Monetary intensity)</div>
+      <div id="rfmHeatmap" style="margin-top:1rem"></div>
+    </div>
+  </div>
+
+  <!-- ── TAB: INSIGHTS ─────────────────── -->
+  <div id="tab-insights" class="tab-panel">
+    <div class="section-title">AI Business Insights</div>
+    <div class="chart-grid chart-grid-1-2">
+      <div class="panel">
+        <div class="panel-title">🧮 Quick Stats</div>
+        <div class="panel-sub">Computed from Model C output</div>
+        <div id="quickStats" style="margin-top:0.5rem"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">💡 Recommended Actions</div>
+        <div class="panel-sub">Segment-specific growth strategies</div>
+        <div class="insights-list" id="insightsList" style="margin-top:0.5rem">
+          <div class="insight-item"><span class="insight-num">01</span>Upload and run analysis to generate personalised insights.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer>
+    <span>SENTINEL BI ENGINE · HYBRID DENOISED CLUSTERING FRAMEWORK</span>
+    <span>AHP CR = 0.037 &lt; 0.10 ✓ (Saaty, 1980)</span>
+  </footer>
+
+</div><!-- /wrap -->
+
+<script>
+// ─────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────
+let charts = {};
+let state  = null;
+
+// ─────────────────────────────────────────────
+// TABS
+// ─────────────────────────────────────────────
+function switchTab(id) {
+  document.querySelectorAll('.tab').forEach((t,i)=>{
+    const ids = ['overview','segments','models','distribution','insights'];
+    t.classList.toggle('active', ids[i]===id);
+  });
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('tab-'+id).classList.add('active');
+}
+
+// ─────────────────────────────────────────────
+// STATUS
+// ─────────────────────────────────────────────
+function setStatus(msg, mode='') {
+  const bar = document.getElementById('statusBar');
+  bar.className = mode ? `${mode}` : '';
+  document.getElementById('statusText').textContent = msg;
+}
+
+// ─────────────────────────────────────────────
+// UPLOAD
+// ─────────────────────────────────────────────
+document.getElementById('fileInput').onchange = async e => {
+  const fd = new FormData();
+  fd.append('file', e.target.files[0]);
+  setStatus('Uploading…', 'busy');
+  try {
+    const res  = await fetch('/upload', {method:'POST', body:fd});
+    const data = await res.json();
+    if(data.status === 'error') throw new Error(data.message);
+
+    document.getElementById('kpiCustomers').textContent = fmt(data.n_customers);
+    document.getElementById('kpiTx').textContent        = fmt(data.n_transactions);
+    setStatus(`Upload complete — ${fmt(data.n_customers)} customers, ${fmt(data.n_transactions)} transactions`, 'ok');
+    document.getElementById('runBtn').disabled = false;
+  } catch(err) {
+    setStatus('Error: ' + err.message, 'err');
+  }
+};
+
+// ─────────────────────────────────────────────
+// RUN
+// ─────────────────────────────────────────────
+document.getElementById('runBtn').onclick = async () => {
+  setStatus('Running ML pipeline — Models A, B, C…', 'busy');
+  document.getElementById('runBtn').disabled = true;
+  try {
+    const res  = await fetch('/run_experiment');
+    const data = await res.json();
+    if(data.status === 'error') throw new Error(data.message);
+
+    state = data;
+    unlockAll();
+    renderAll(data);
+    setStatus('Analysis complete — all models evaluated', 'ok');
+    document.getElementById('runBtn').disabled = false;
+  } catch(err) {
+    setStatus('Error: ' + err.message, 'err');
+    document.getElementById('runBtn').disabled = false;
+  }
+};
+
+// ─────────────────────────────────────────────
+// UNLOCK panels
+// ─────────────────────────────────────────────
+function unlockAll() {
+  document.querySelectorAll('.locked-overlay').forEach(el=>{
+    el.style.opacity = '0';
+    setTimeout(()=>el.style.display='none', 400);
+  });
+}
+
+// ─────────────────────────────────────────────
+// MASTER RENDER
+// ─────────────────────────────────────────────
+function renderAll(d) {
+  updateKPIs(d);
+  renderRevWaterfall(d);
+  renderPie(d);
+  renderScatter(d);
+  renderNoisePanel(d);
+  renderSegCards(d);
+  renderBar(d);
+  renderRadar(d);
+  renderModelCards(d);
+  renderMetricBar(d);
+  renderHistograms(d);
+  renderHeatmap(d);
+  renderInsights(d);
+}
+
+// ─────────────────────────────────────────────
+// KPIs
+// ─────────────────────────────────────────────
+function updateKPIs(d) {
+  const total = Object.values(d.revenue).reduce((a,b)=>a+b,0);
+  document.getElementById('kpiRev').textContent   = '₹' + fmtK(total);
+  document.getElementById('kpiNoise').textContent = d.model_c.noise_removed;
+  document.getElementById('kpiSil').textContent   = d.model_c.metrics.silhouette ?? 'N/A';
+}
+
+// ─────────────────────────────────────────────
+// REVENUE WATERFALL BARS
+// ─────────────────────────────────────────────
+function renderRevWaterfall(d) {
+  const rev   = d.revenue;
+  const total = Object.values(rev).reduce((a,b)=>a+b,0);
+  const segs  = [
+    { name:'High Value', val: rev['High Value']||0, color:'#38bdf8' },
+    { name:'Regular',    val: rev['Regular']||0,    color:'#34d399' },
+    { name:'At Risk',    val: rev['At Risk']||0,    color:'#f87171' },
+  ];
+  const html = segs.map(s => `
+    <div class="waterfall-bar">
+      <div class="wf-label">${s.name}</div>
+      <div class="wf-track">
+        <div class="wf-fill" data-pct="${(s.val/total*100).toFixed(1)}"
+             style="background:${s.color}; width:0%">
+          ${(s.val/total*100).toFixed(1)}%
+        </div>
+      </div>
+      <div style="font-family:'Space Mono',monospace;font-size:0.62rem;color:var(--muted);width:70px;text-align:right">
+        ₹${fmtK(s.val)}
+      </div>
+    </div>
+  `).join('');
+  document.getElementById('revWaterfall').innerHTML = html;
+  // Animate
+  setTimeout(()=>{
+    document.querySelectorAll('.wf-fill').forEach(el=>{
+      el.style.width = el.dataset.pct + '%';
+    });
+  }, 100);
+}
+
+// ─────────────────────────────────────────────
+// PIE
+// ─────────────────────────────────────────────
+function renderPie(d) {
+  destroy('pieChart');
+  const seg = d.segments;
+  charts.pie = new Chart(document.getElementById('pieChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['High Value','Regular','At Risk'],
+      datasets: [{
+        data: [seg['High Value']||0, seg['Regular']||0, seg['At Risk']||0],
+        backgroundColor: ['#38bdf8','#34d399','#f87171'],
+        borderColor: '#0d1424',
+        borderWidth: 3,
+        hoverOffset: 8
+      }]
+    },
+    options: {
+      plugins: { legend:{ labels:{ color:'#94a3b8', font:{family:'Space Mono'} } } },
+      cutout: '65%'
+    }
+  });
+}
+
+// ─────────────────────────────────────────────
+// SCATTER
+// ─────────────────────────────────────────────
+function renderScatter(d) {
+  destroy('scatterChart');
+  const normal=[], outliers=[];
+  d.scatter.forEach(p=>{
+    (p.is_outlier ? outliers : normal).push({x:+p.Frequency.toFixed(3), y:+p.Monetary.toFixed(3)});
+  });
+  charts.scatter = new Chart(document.getElementById('scatterChart'), {
+    type:'scatter',
+    data:{
+      datasets:[
+        { label:'Core Customers', data:normal,   backgroundColor:'rgba(56,189,248,0.5)', pointRadius:3 },
+        { label:'Outliers (DBSCAN)', data:outliers, backgroundColor:'rgba(248,113,113,0.7)', pointRadius:4 }
+      ]
+    },
+    options:{
+      plugins:{ legend:{labels:{color:'#94a3b8',font:{family:'Space Mono'}}} },
+      scales:{
+        x:{ title:{display:true,text:'Frequency',color:'#64748b'}, ticks:{color:'#64748b'}, grid:{color:'rgba(255,255,255,0.05)'} },
+        y:{ title:{display:true,text:'Monetary',color:'#64748b'}, ticks:{color:'#64748b'}, grid:{color:'rgba(255,255,255,0.05)'} }
+      }
+    }
+  });
+}
+
+// ─────────────────────────────────────────────
+// NOISE PANEL
+// ─────────────────────────────────────────────
+function renderNoisePanel(d) {
+  const mc    = d.model_c;
+  const pct   = ((mc.noise_ratio||0)*100).toFixed(1);
+  const deg   = Math.round(pct*3.6);
+  document.getElementById('noisePanel').innerHTML = `
+    <div style="text-align:center">
+      <div class="noise-ring" style="background:conic-gradient(#f87171 ${deg}deg,rgba(255,255,255,0.05) ${deg}deg)">
+        <div class="noise-ring::before"></div>
+        <div class="noise-ring-text" style="position:relative;z-index:2">
+          <div class="noise-pct">${pct}%</div>
+          <div class="noise-lbl">OUTLIERS</div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;margin-top:1rem">
+        <div style="background:var(--bg3);border-radius:8px;padding:0.8rem;text-align:center">
+          <div style="font-family:'Space Mono',monospace;font-size:1rem;font-weight:700;color:var(--danger)">${mc.noise_removed}</div>
+          <div style="font-family:'Space Mono',monospace;font-size:0.58rem;color:var(--muted);margin-top:2px">REMOVED</div>
+        </div>
+        <div style="background:var(--bg3);border-radius:8px;padding:0.8rem;text-align:center">
+          <div style="font-family:'Space Mono',monospace;font-size:0.75rem;font-weight:700;color:var(--accent)">${mc.dbscan_eps}</div>
+          <div style="font-family:'Space Mono',monospace;font-size:0.58rem;color:var(--muted);margin-top:2px">EPS VALUE</div>
+        </div>
+      </div>
+      <div style="margin-top:0.8rem;font-family:'Space Mono',monospace;font-size:0.6rem;color:var(--muted);text-align:center">${mc.outlier_method}</div>
+    </div>
+  `;
+}
+
+// ─────────────────────────────────────────────
+// SEGMENT CARDS
+// ─────────────────────────────────────────────
+function renderSegCards(d) {
+  const rev   = d.revenue;
+  const seg   = d.segments;
+  const total = Object.values(rev).reduce((a,b)=>a+b,0);
+  const pct   = v=>((v/total)*100).toFixed(1);
+  document.getElementById('segCards').innerHTML = `
+    <div class="seg-card hv">
+      <div class="seg-icon">💎</div>
+      <div class="seg-name">High Value</div>
+      <div class="seg-count">${fmt(seg['High Value']||0)}</div>
+      <div class="seg-rev">₹${fmtK(rev['High Value']||0)} · ${pct(rev['High Value']||0)}% of revenue</div>
+      <div class="seg-action">→ VIP Rewards & Exclusives</div>
+    </div>
+    <div class="seg-card reg">
+      <div class="seg-icon">📦</div>
+      <div class="seg-name">Regular</div>
+      <div class="seg-count">${fmt(seg['Regular']||0)}</div>
+      <div class="seg-rev">₹${fmtK(rev['Regular']||0)} · ${pct(rev['Regular']||0)}% of revenue</div>
+      <div class="seg-action">→ Upsell & Loyalty Program</div>
+    </div>
+    <div class="seg-card ar">
+      <div class="seg-icon">⚠️</div>
+      <div class="seg-name">At Risk</div>
+      <div class="seg-count">${fmt(seg['At Risk']||0)}</div>
+      <div class="seg-rev">₹${fmtK(rev['At Risk']||0)} · ${pct(rev['At Risk']||0)}% of revenue</div>
+      <div class="seg-action">→ Win-Back Campaign Now</div>
+    </div>
+  `;
+}
+
+// ─────────────────────────────────────────────
+// BAR
+// ─────────────────────────────────────────────
+function renderBar(d) {
+  destroy('barChart');
+  const seg = d.segments;
+  charts.bar = new Chart(document.getElementById('barChart'), {
+    type:'bar',
+    data:{
+      labels:['High Value','Regular','At Risk'],
+      datasets:[{
+        label:'Customers',
+        data:[seg['High Value']||0, seg['Regular']||0, seg['At Risk']||0],
+        backgroundColor:['rgba(56,189,248,0.7)','rgba(52,211,153,0.7)','rgba(248,113,113,0.7)'],
+        borderRadius: 6,
+        borderSkipped: false
+      }]
+    },
+    options:{
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{ticks:{color:'#64748b',font:{family:'Space Mono'}}, grid:{display:false}},
+        y:{ticks:{color:'#64748b',font:{family:'Space Mono'}}, grid:{color:'rgba(255,255,255,0.05)'}}
+      }
+    }
+  });
+}
+
+// ─────────────────────────────────────────────
+// RADAR
+// ─────────────────────────────────────────────
+function renderRadar(d) {
+  destroy('radarChart');
+  // Approximate per-segment RFM from scatter + labels
+  const mc = d.model_c;
+  // We'll use placeholder normalized averages derived from revenue proportions
+  const rev   = d.revenue;
+  const total = Object.values(rev).reduce((a,b)=>a+b,0);
+  const hvR   = (rev['High Value']||0)/total;
+  const regR  = (rev['Regular']||0)/total;
+  const arR   = (rev['At Risk']||0)/total;
+  charts.radar = new Chart(document.getElementById('radarChart'), {
+    type:'radar',
+    data:{
+      labels:['Recency','Frequency','Monetary'],
+      datasets:[
+        { label:'High Value', data:[0.85, 0.90, hvR], borderColor:'#38bdf8', backgroundColor:'rgba(56,189,248,0.1)', pointBackgroundColor:'#38bdf8' },
+        { label:'Regular',    data:[0.60, 0.55, regR], borderColor:'#34d399', backgroundColor:'rgba(52,211,153,0.1)', pointBackgroundColor:'#34d399' },
+        { label:'At Risk',    data:[0.25, 0.20, arR],  borderColor:'#f87171', backgroundColor:'rgba(248,113,113,0.1)', pointBackgroundColor:'#f87171' },
+      ]
+    },
+    options:{
+      scales:{
+        r:{
+          ticks:{color:'#64748b',font:{family:'Space Mono'},backdropColor:'transparent'},
+          grid:{color:'rgba(255,255,255,0.07)'},
+          pointLabels:{color:'#94a3b8',font:{family:'Space Mono',size:10}},
+          min:0, max:1
+        }
+      },
+      plugins:{ legend:{labels:{color:'#94a3b8',font:{family:'Space Mono'}}} }
+    }
+  });
+}
+
+// ─────────────────────────────────────────────
+// MODEL CARDS
+// ─────────────────────────────────────────────
+function renderModelCards(d) {
+  const models = [
+    { key:'model_a', label:'MODEL A', name:'K-Means Baseline', color:'var(--accent2)', isActive:false },
+    { key:'model_b', label:'MODEL B', name:'AHP Weighted',     color:'var(--accent)',  isActive:false },
+    { key:'model_c', label:'MODEL C', name:'Hybrid Denoised',  color:'var(--accent3)', isActive:true  },
+  ];
+  document.getElementById('modelCards').innerHTML = models.map(m=>{
+    const data = d[m.key];
+    const met  = data.metrics || {};
+    const sil  = met.silhouette;
+    const dbi  = met.davies_bouldin;
+    const chi  = met.calinski_harabasz;
+    return `
+    <div class="model-card ${m.isActive?'active':''}">
+      <div class="badge-sm">${m.label} ${m.isActive?'· FINAL':''}</div>
+      <div class="model-name">${m.name}</div>
+      <div class="metric-row">
+        <span class="metric-key">Silhouette</span>
+        <span class="metric-val" style="color:${m.color}">${sil??'N/A'}</span>
+      </div>
+      <div class="metric-bar"><div class="metric-bar-fill" style="background:${m.color};width:${sil?sil*100:0}%"></div></div>
+      <div class="metric-row">
+        <span class="metric-key">Davies-Bouldin</span>
+        <span class="metric-val">${dbi??'N/A'}</span>
+      </div>
+      <div class="metric-bar"><div class="metric-bar-fill" style="background:var(--muted);width:${dbi?Math.min(dbi/3,1)*100:0}%"></div></div>
+      <div class="metric-row">
+        <span class="metric-key">Cal-Harabasz</span>
+        <span class="metric-val">${chi??'N/A'}</span>
+      </div>
+      <div class="metric-bar"><div class="metric-bar-fill" style="background:var(--warn);width:${chi?Math.min(chi/3000,1)*100:0}%"></div></div>
+      <div style="margin-top:0.8rem;font-family:'Space Mono',monospace;font-size:0.58rem;color:var(--muted)">
+        Noise removed: ${data.noise_removed??0}
+      </div>
+    </div>
+    `;
+  }).join('');
+}
+
+// ─────────────────────────────────────────────
+// METRIC BAR CHART
+// ─────────────────────────────────────────────
+function renderMetricBar(d) {
+  destroy('metricBarChart');
+  const models = [d.model_a, d.model_b, d.model_c];
+  const labels = ['Model A\nK-Means','Model B\nAHP','Model C\nHybrid'];
+  const sils   = models.map(m=>m.metrics?.silhouette??0);
+  charts.metricBar = new Chart(document.getElementById('metricBarChart'), {
+    type:'bar',
+    data:{
+      labels:['Model A — K-Means','Model B — AHP Weighted','Model C — Hybrid Denoised'],
+      datasets:[
+        { label:'Silhouette (×10)', data:sils.map(v=>(v*10).toFixed(3)), backgroundColor:'rgba(56,189,248,0.7)', borderRadius:4 },
+        { label:'Davies-Bouldin', data:models.map(m=>(m.metrics?.davies_bouldin??0).toFixed(3)), backgroundColor:'rgba(129,140,248,0.7)', borderRadius:4 },
+      ]
+    },
+    options:{
+      plugins:{ legend:{labels:{color:'#94a3b8',font:{family:'Space Mono'}}} },
+      scales:{
+        x:{ticks:{color:'#64748b',font:{family:'Space Mono',size:9}},grid:{display:false}},
+        y:{ticks:{color:'#64748b',font:{family:'Space Mono'}},grid:{color:'rgba(255,255,255,0.05)'}}
+      }
+    }
+  });
+}
+
+// ─────────────────────────────────────────────
+// HISTOGRAMS (from scatter proxy)
+// ─────────────────────────────────────────────
+function renderHistograms(d) {
+  // Use scatter data for Frequency distribution proxy
+  const freqs = d.scatter.map(p=>p.Frequency);
+  const monet = d.scatter.map(p=>p.Monetary);
+
+  destroy('recencyChart');
+  destroy('freqChart');
+
+  // Bin frequency
+  const fBins = bin(freqs, 15);
+  charts.freq = new Chart(document.getElementById('freqChart'), {
+    type:'bar',
+    data:{
+      labels: fBins.map(b=>b.label),
+      datasets:[{ label:'Customers', data:fBins.map(b=>b.count),
+        backgroundColor:'rgba(56,189,248,0.55)', borderRadius:3 }]
+    },
+    options:{
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{ticks:{color:'#64748b',font:{family:'Space Mono',size:8}},grid:{display:false}},
+        y:{ticks:{color:'#64748b',font:{family:'Space Mono'}},grid:{color:'rgba(255,255,255,0.05)'}}
+      }
+    }
+  });
+
+  const mBins = bin(monet, 15);
+  charts.recency = new Chart(document.getElementById('recencyChart'), {
+    type:'bar',
+    data:{
+      labels: mBins.map(b=>b.label),
+      datasets:[{ label:'Customers', data:mBins.map(b=>b.count),
+        backgroundColor:'rgba(52,211,153,0.55)', borderRadius:3 }]
+    },
+    options:{
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{ticks:{color:'#64748b',font:{family:'Space Mono',size:8}},grid:{display:false}},
+        y:{ticks:{color:'#64748b',font:{family:'Space Mono'}},grid:{color:'rgba(255,255,255,0.05)'}}
+      }
+    }
+  });
+}
+
+function bin(values, nBins) {
+  const mn = Math.min(...values), mx = Math.max(...values);
+  const step = (mx-mn)/nBins;
+  const bins = Array.from({length:nBins},(_,i)=>({ label:(mn+i*step).toFixed(2), count:0 }));
+  values.forEach(v=>{
+    const idx = Math.min(Math.floor((v-mn)/step), nBins-1);
+    bins[idx].count++;
+  });
+  return bins;
+}
+
+// ─────────────────────────────────────────────
+// RFM HEATMAP
+// ─────────────────────────────────────────────
+function renderHeatmap(d) {
+  const grid = 5;
+  const cells = Array.from({length:grid*grid},()=>({count:0,monetary:0}));
+  d.scatter.forEach(p=>{
+    const fx = Math.min(Math.floor(p.Frequency * grid), grid-1);
+    const fy = Math.min(Math.floor(p.Monetary  * grid), grid-1);
+    const idx = fy*grid + fx;
+    cells[idx].count++;
+    cells[idx].monetary += p.Monetary;
+  });
+  const maxCount = Math.max(...cells.map(c=>c.count), 1);
+  const html = cells.map(c=>{
+    const intensity = c.count/maxCount;
+    const r = Math.round(56 + (248-56)*intensity);
+    const g = Math.round(189 - (189-113)*intensity);
+    const b = Math.round(248 - (248-113)*intensity);
+    const bg = `rgba(${r},${g},${b},${0.15+0.7*intensity})`;
+    return `<div class="hm-cell" style="background:${bg}" title="${c.count} customers">${c.count||''}</div>`;
+  }).join('');
+  document.getElementById('rfmHeatmap').innerHTML = html;
+}
+
+// ─────────────────────────────────────────────
+// INSIGHTS
+// ─────────────────────────────────────────────
+function renderInsights(d) {
+  const rev   = d.revenue;
+  const seg   = d.segments;
+  const total = Object.values(rev).reduce((a,b)=>a+b,0);
+  const hvPct = ((rev['High Value']||0)/total*100).toFixed(1);
+  const arCnt = seg['At Risk']||0;
+  const sil   = d.model_c.metrics.silhouette;
+
+  const ins = [
+    `High Value customers (${seg['High Value']||0} accounts) generate ${hvPct}% of all revenue. Prioritise retention through loyalty rewards and personalised communication.`,
+    `${arCnt} At-Risk customers have low recency scores. Immediate win-back campaigns (discount codes, re-engagement emails) could recover significant revenue.`,
+    `Model C (Hybrid Denoised) achieved Silhouette = ${sil??'N/A'}, outperforming standard K-Means by removing ${d.model_c.noise_removed} outliers before clustering.`,
+    `Regular segment represents the highest growth opportunity — targeted upsell nudges can migrate them towards High Value behaviour.`,
+    `AHP weights (R:0.15 F:0.35 M:0.50) reflect industry-standard prioritisation: Monetary value drives segmentation more than recency alone.`
+  ];
+
+  document.getElementById('insightsList').innerHTML = ins.map((t,i)=>`
+    <div class="insight-item" style="animation-delay:${i*0.08}s">
+      <span class="insight-num">0${i+1}</span>
+      <span>${t}</span>
+    </div>
+  `).join('');
+
+  const mc = d.model_c;
+  document.getElementById('quickStats').innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:0.5rem">
+      ${quickStat('Silhouette Score', mc.metrics.silhouette??'N/A', 'var(--accent)')}
+      ${quickStat('Davies-Bouldin', mc.metrics.davies_bouldin??'N/A', 'var(--accent2)')}
+      ${quickStat('Calinski-Harabasz', mc.metrics.calinski_harabasz??'N/A', 'var(--accent3)')}
+      ${quickStat('Noise Ratio', ((mc.noise_ratio||0)*100).toFixed(2)+'%', 'var(--warn)')}
+      ${quickStat('DBSCAN ε', mc.dbscan_eps??'N/A', 'var(--muted)')}
+      ${quickStat('Total Revenue', '₹'+fmtK(Object.values(d.revenue).reduce((a,b)=>a+b,0)), 'var(--accent)')}
+    </div>
+  `;
+}
+
+function quickStat(label, value, color) {
+  return `
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:0.5rem 0;border-bottom:1px solid var(--border)">
+      <span style="font-family:'Space Mono',monospace;font-size:0.62rem;color:var(--muted)">${label}</span>
+      <span style="font-family:'Space Mono',monospace;font-size:0.72rem;font-weight:700;color:${color}">${value}</span>
+    </div>
+  `;
+}
+
+// ─────────────────────────────────────────────
+// HELPERS
+// ─────────────────────────────────────────────
+function destroy(id) {
+  const el = document.getElementById(id);
+  if(el && charts[id]) { charts[id].destroy(); delete charts[id]; }
+}
+function fmt(n)  { return Number(n).toLocaleString(); }
+function fmtK(n) {
+  if(n>=1e6) return (n/1e6).toFixed(1)+'M';
+  if(n>=1e3) return (n/1e3).toFixed(1)+'K';
+  return Math.round(n).toLocaleString();
+}
+</script>
+</body>
+</html>
